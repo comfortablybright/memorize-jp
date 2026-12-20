@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>일본어 외우기</title>
+  <link rel="stylesheet" href="style.css?v=62">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <strong id="brand" class="brand">일본어 외우기</strong>
+</header>
+
+<main>
+  <!-- 홈: 외우기 / 목록 -->
+  <section id="home" class="screen">
+    <div class="home-top">
+      <p id="summary" class="muted"></p>
+      <button type="button" class="gear" data-go="sources" title="관리">⚙️</button>
+    </div>
+
+    <div class="choose">
+      <div class="choose-row">
+        <div class="seg kind-seg">
+          <label><input type="radio" name="homeKind" value="k"><span>한자</span></label>
+          <label><input type="radio" name="homeKind" value="w"><span>단어</span></label>
+        </div>
+      </div>
+      <div class="choose-row">
+        <div class="seg view-seg">
+          <label><input type="radio" name="homeView" value="study"><span>외우기</span></label>
+          <label><input type="radio" name="homeView" value="list"><span>목록</span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 외우기 -->
+    <div id="studyPart">
+      <div class="seg mode-seg" id="modeK">
+        <label><input type="radio" name="homeMode" value="A"><span>한자 → 훈음</span></label>
+        <label><input type="radio" name="homeMode" value="B"><span>훈음 → 한자</span></label>
+      </div>
+      <div class="seg mode-seg" id="modeW" hidden>
+        <label><input type="radio" name="homeMode" value="WA"><span>단어 → 뜻</span></label>
+        <label><input type="radio" name="homeMode" value="WB"><span>뜻 → 단어</span></label>
+      </div>
+
+      <div id="setup" class="home-setup" hidden>
+        <!-- 방식 (뜻 → 단어) -->
+        <div class="set-block" id="sub-field" hidden>
+          <div class="set-title">방식</div>
+          <div class="seg">
+            <label><input type="radio" name="wsub" value="WBC" checked><span>캔버스</span></label>
+            <label><input type="radio" name="wsub" value="WBT"><span>타자</span></label>
+          </div>
+        </div>
+
+        <!-- 범위: 목록 선택 -->
+        <div class="set-block">
+          <div class="set-title-row"><span class="set-title">범위</span></div>
+          <div id="groups" class="ep-panel">
+            <div class="ep-tools">
+              <label class="chk"><input type="checkbox" id="with-dup"><span>중복 포함</span></label>
+              <span class="sel-btns"><button type="button" class="ghost-btn" id="epAll">전체선택</button><button type="button" class="ghost-btn" id="epNone">전체해제</button></span>
+              <button type="button" class="ghost-btn" id="epToggle">펼치기 ▾</button>
+            </div>
+            <div id="epList" hidden></div>
+          </div>
+          <div id="epSel" class="ep-sel"></div>
+        </div>
+
+        <!-- 조건 -->
+        <div class="set-block">
+          <div class="set-title">조건</div>
+          <div class="chk-row">
+            <label class="chk"><input type="checkbox" id="only-wrong"><span>오답만</span></label>
+            <label class="chk"><input type="checkbox" id="only-imp"><span>중요만</span></label>
+            <label class="chk"><input type="checkbox" id="with-excl"><span>제외 포함</span></label>
+          </div>
+        </div>
+
+        <!-- 문제 수 -->
+        <div class="set-block">
+          <div class="set-title">문제 수</div>
+          <div class="count-row">
+            <div class="stepper">
+              <button id="cntDec" type="button">−</button>
+              <input id="count" type="number" min="1" value="10" inputmode="numeric">
+              <button id="cntInc" type="button">+</button>
+            </div>
+            <span id="avail" class="avail"></span>
+            <label class="chk"><input type="checkbox" id="all-count"><span>전체</span></label>
+          </div>
+        </div>
+
+        <button id="start" class="primary start-btn">시작</button>
+        <div class="reset-row"><button id="resetSetup" class="ghost-btn" type="button">설정 초기화</button></div>
+      </div>
+    </div>
+
+    <!-- 목록: 한자 -->
+    <section id="list" class="home-part" hidden>
+      <input id="search" placeholder="한자 · 훈음 검색">
+      <div class="chk-row filter-row">
+        <label class="chk"><input type="checkbox" id="listWrong"><span>오답</span></label>
+        <select id="listWrongMode">
+          <option value="all">전체</option>
+          <option value="A">한자→훈음</option>
+          <option value="B">훈음→한자</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="listImp"><span>중요</span></label>
+        <label class="chk"><input type="checkbox" id="listExcl"><span>제외</span></label>
+        <span class="sort-tools"><select id="listSort"><option value="first">최초 등장순</option><option value="kun">훈 가나다순</option><option value="on">음 가나다순</option></select><button type="button" class="ghost-btn" id="listDir" title="정렬 방향">↑</button></span>
+      </div>
+      <div class="list-head"><p class="list-count" id="listHint"></p><div id="listPagerTop"></div><div class="head-tools"><button id="listLock" class="ghost" type="button"></button><button id="listExport" class="ghost" type="button">목록 다운로드</button></div></div>
+      <div id="listBody"></div>
+    </section>
+
+    <!-- 목록: 단어 -->
+    <section id="wordlist" class="home-part" hidden>
+      <input id="wsearch" placeholder="단어 · 읽기 · 뜻 검색">
+      <div class="chk-row filter-row">
+        <label class="chk"><input type="checkbox" id="wlistWrong"><span>오답</span></label>
+        <select id="wlistWrongMode">
+          <option value="all">전체</option>
+          <option value="WA">단어→뜻</option>
+          <option value="WB">뜻→단어</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="wlistImp"><span>중요</span></label>
+        <label class="chk"><input type="checkbox" id="wlistExcl"><span>제외</span></label>
+        <span class="sort-tools"><select id="wlistSort"><option value="first">최초 등장순</option><option value="read">독음순</option></select><button type="button" class="ghost-btn" id="wlistDir" title="정렬 방향">↑</button></span>
+      </div>
+      <div class="list-head"><p class="list-count" id="wlistHint"></p><div id="wlistPagerTop"></div><div class="head-tools"><button id="wlistLock" class="ghost" type="button"></button><button id="wlistExport" class="ghost" type="button">목록 다운로드</button></div></div>
+      <div id="wlistBody"></div>
+    </section>
+  </section>
+
+  <!-- 외우기 화면: 한자 → 훈음 -->
+  <section id="studyA" class="screen" hidden>
+    <div class="study-top"><b class="mode-name">한자 → 훈음</b><span class="prog" id="progA"></span></div>
+    <div class="card">
+      <div class="pair">
+        <div id="kA-koWrap">
+          <div class="label">한국식</div>
+          <div class="big font-ko" id="kA-ko" lang="ko"></div>
+        </div>
+        <div id="kA-jaWrap">
+          <div class="label">일본식</div>
+          <div class="big font-ja" id="kA-ja" lang="ja"></div>
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <label for="ansA">훈음</label>
+      <input id="ansA" autocomplete="off">
+    </div>
+    <div class="row">
+      <button id="nextA" class="primary" style="flex:1">다음</button>
+      <label class="excl"><input type="checkbox" id="exclA"> 제외</label>
+      <label class="excl"><input type="checkbox" id="impA"> 중요</label>
+    </div>
+  </section>
+
+  <!-- 외우기 화면: 훈음 → 한자 -->
+  <section id="studyB" class="screen" hidden>
+    <div class="study-top"><b class="mode-name">훈음 → 한자</b><span class="prog" id="progB"></span></div>
+    <div id="b-prompt">
+      <div class="card">
+        <div class="big" id="rB" style="font-size:2rem"></div>
+        <div class="muted" id="radB"></div>
+      </div>
+      <div class="pad-block">
+        <div class="pad-head">
+          <span class="pad-title">한국식</span>
+          <span><button id="undoKo" title="한 획 지우기">↩️</button> <button id="clearKo" title="전체 지우기">🗑️</button></span>
+        </div>
+        <canvas id="drawKo" class="pad" width="600" height="600"></canvas>
+      </div>
+      <div class="pad-block">
+        <div class="pad-head">
+          <span class="pad-title">일본식</span>
+          <span><button id="undoJa" title="한 획 지우기">↩️</button> <button id="clearJa" title="전체 지우기">🗑️</button></span>
+        </div>
+        <canvas id="drawJa" class="pad" width="600" height="600"></canvas>
+      </div>
+      <div class="row">
+        <button id="nextB" class="primary" style="flex:1">다음</button>
+      </div>
+    </div>
+
+    <div id="b-reveal" hidden>
+      <div class="card ans-card">
+        <div class="big" id="ansB-reading" style="font-size:2rem"></div>
+        <div class="ans-row">
+          <div class="ans-col">
+            <div class="label" id="rev-ko-label">한국식</div>
+            <div class="big font-ko" id="ansB-ko" lang="ko"></div>
+          </div>
+          <div class="my-col">
+            <img id="myKo" class="myDraw" alt="" hidden>
+            <div id="noKo" class="muted" hidden>그리지 않음</div>
+          </div>
+        </div>
+        <div class="ans-row" id="rev-ja">
+          <div class="ans-col">
+            <div class="label">일본식</div>
+            <div class="big font-ja" id="ansB-ja" lang="ja"></div>
+          </div>
+          <div class="my-col">
+            <img id="myJa" class="myDraw" alt="" hidden>
+            <div id="noJa" class="muted" hidden>그리지 않음</div>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <button id="markX" class="wrong" style="flex:1">X 틀림</button>
+        <button id="markO" class="right" style="flex:1">O 맞음</button>
+      </div>
+      <span class="excl-pair"><label class="excl"><input type="checkbox" id="exclB"> 제외</label><label class="excl"><input type="checkbox" id="impB"> 중요</label></span>
+    </div>
+  </section>
+
+  <!-- 외우기 화면: 단어 → 뜻 (타자) -->
+  <section id="wordA" class="screen" hidden>
+    <div class="study-top"><b class="mode-name">단어 → 뜻</b><span class="prog" id="progWA"></span></div>
+    <div class="card">
+      <div class="big font-ja" id="wA-word" lang="ja"></div>
+    </div>
+    <div class="muted" id="wA-hint"></div>
+    <div class="field">
+      <label for="ansWA">뜻</label>
+      <input id="ansWA" autocomplete="off">
+    </div>
+    <div class="row">
+      <button id="nextWA" class="primary" style="flex:1">다음</button>
+      <label class="excl"><input type="checkbox" id="exclWA"> 제외</label>
+      <label class="excl"><input type="checkbox" id="impWA"> 중요</label>
+    </div>
+  </section>
+
+  <!-- 외우기 화면: 뜻 → 단어 (캔버스, 직접 정오 판단) -->
+  <section id="wordBC" class="screen" hidden>
+    <div class="study-top"><b class="mode-name">뜻 → 단어 (캔버스)</b><span class="prog" id="progWBC"></span></div>
+    <div id="wbc-prompt">
+      <div class="card">
+        <div class="big" id="wbc-mean" style="font-size:1.6rem"></div>
+        <div class="muted" id="wbc-hint"></div>
+      </div>
+      <div class="pad-block">
+        <div class="pad-head wide">
+          <span class="pad-title">단어</span>
+          <span><button id="undoWB" title="한 획 지우기">↩️</button> <button id="clearWB" title="전체 지우기">🗑️</button></span>
+        </div>
+        <canvas id="drawWBase" class="pad wide" width="1320" height="600"></canvas>
+      </div>
+      <div class="pad-block">
+        <div class="pad-head wide">
+          <span class="pad-title">독음</span>
+          <span><button id="undoWR" title="한 획 지우기">↩️</button> <button id="clearWR" title="전체 지우기">🗑️</button></span>
+        </div>
+        <canvas id="drawWRead" class="pad wide" width="1320" height="600"></canvas>
+      </div>
+      <div class="row">
+        <button id="nextWBC" class="primary" style="flex:1">다음</button>
+      </div>
+    </div>
+
+    <div id="wbc-reveal" hidden>
+      <div class="card ans-card">
+        <div class="big" id="wbc-ansMean" style="font-size:1.6rem"></div>
+        <div class="ans-row stack">
+          <div class="label">단어</div>
+          <div class="big font-ja" id="wbc-ansWord" lang="ja"></div>
+          <img id="wbc-myWord" class="myDraw wide" alt="" hidden>
+          <div id="wbc-noWord" class="muted" hidden>그리지 않음</div>
+        </div>
+        <div class="ans-row stack">
+          <div class="label">독음</div>
+          <div class="big font-ja" id="wbc-ansRead" lang="ja"></div>
+          <img id="wbc-myRead" class="myDraw wide" alt="" hidden>
+          <div id="wbc-noRead" class="muted" hidden>그리지 않음</div>
+        </div>
+      </div>
+      <div class="row">
+        <button id="markWBX" class="wrong" style="flex:1">X 틀림</button>
+        <button id="markWBO" class="right" style="flex:1">O 맞음</button>
+      </div>
+      <span class="excl-pair"><label class="excl"><input type="checkbox" id="exclWBC"> 제외</label><label class="excl"><input type="checkbox" id="impWBC"> 중요</label></span>
+    </div>
+  </section>
+
+  <!-- 외우기 화면: 뜻 → 단어 (타자, 자동 판정) -->
+  <section id="wordBT" class="screen" hidden>
+    <div class="study-top"><b class="mode-name">뜻 → 단어 (타자)</b><span class="prog" id="progWBT"></span></div>
+    <div class="card">
+      <div class="big" id="wbt-mean" style="font-size:1.6rem"></div>
+    </div>
+    <div class="muted" id="wbt-hint"></div>
+    <div class="field">
+      <label for="ansWBTWord">단어</label>
+      <input id="ansWBTWord" autocomplete="off" lang="ja">
+    </div>
+    <div class="row">
+      <button id="nextWBT" class="primary" style="flex:1">다음</button>
+      <label class="excl"><input type="checkbox" id="exclWBT"> 제외</label>
+      <label class="excl"><input type="checkbox" id="impWBT"> 중요</label>
+    </div>
+  </section>
+
+  <!-- 결과 -->
+  <section id="result" class="screen" hidden>
+    <p class="score" id="score"></p>
+    <h2>오답</h2>
+    <ul class="wrong-list" id="wrongList"></ul>
+    <div class="row">
+      <button data-go="home" class="primary">돌아가기</button>
+    </div>
+  </section>
+
+  <!-- 관리 오버레이 (배경 클릭 또는 제목 클릭으로 닫힘) -->
+  <div id="manage" class="overlay" hidden>
+    <div id="sources" class="overlay-box">
+      <div class="seg srcseg">
+        <label><input type="radio" name="srcTab" value="up" checked><span>목록 업로드</span></label>
+        <label><input type="radio" name="srcTab" value="list"><span>목록 관리</span></label>
+        <label><input type="radio" name="srcTab" value="data"><span>데이터 관리</span></label>
+      </div>
+
+      <!-- 목록 업로드 -->
+      <div id="tabUp">
+        <div class="card left">
+          <div class="file-row">
+            <label class="file-btn" for="upFile">엑셀 파일 선택</label>
+            <span id="upName" class="muted"></span>
+            <input id="upFile" class="sr-only" type="file" accept=".xlsx,.xls">
+          </div>
+          <div id="upResult" hidden>
+            <div id="upInfo" class="info-grid"></div>
+            <div class="field">
+              <label for="upDate">날짜</label>
+              <input id="upDate" maxlength="6" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="upEp">제목</label>
+              <input id="upEp">
+            </div>
+            <div class="field">
+              <label for="upFolderBtn">폴더</label>
+              <button id="upFolderBtn" class="fld-btn" type="button"></button>
+            </div>
+            <button id="upSave" class="primary">저장</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 목록 관리 -->
+      <div id="tabList" hidden>
+        <div class="list-bar">
+          <div class="seg srcseg">
+            <label><input type="radio" name="srcKind" value="kanji" checked><span>한자</span></label>
+            <label><input type="radio" name="srcKind" value="word"><span>단어</span></label>
+          </div>
+          <button id="fPlus" class="new-folder-btn">새 폴더</button>
+        </div>
+        <div id="fNewRow" class="xp-new" hidden>
+          <input id="fNew">
+          <button id="fAdd" class="primary">추가</button>
+        </div>
+        <div id="fBody" class="ep-panel"></div>
+      </div>
+
+      <!-- 데이터 관리 -->
+      <div id="tabData" hidden>
+        <div class="card" id="dbSummary"></div>
+        <h3>폰트</h3>
+        <p id="fontStatus" class="muted"></p>
+        <h3>내보내기</h3>
+        <p class="muted">모든 기록을 엑셀 파일 하나로 저장합니다.</p>
+        <button id="backupBtn" class="primary">파일 내보내기 (.xlsx)</button>
+        <h3>불러오기</h3>
+        <p class="muted">주의: 현재 기록을 모두 지우고 불러온 데이터로 덮어씁니다.</p>
+        <label class="file-btn" for="restoreInput">파일 불러오기 (.xlsx)</label>
+        <input id="restoreInput" class="sr-only" type="file" accept=".xlsx">
+        <h3>위험 구역</h3>
+        <p class="muted">모든 기록을 지웁니다. 먼저 파일을 내려받습니다.</p>
+        <button id="resetAll" class="wrong">전체 초기화</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script src="db.js?v=62"></script>
+<script src="study.js?v=62"></script>
+<script src="words.js?v=62"></script>
+<script src="app.js?v=62"></script>
+</body>
+</html>
