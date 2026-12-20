@@ -290,52 +290,98 @@ function closeInfo() {
   if (MODAL) { MODAL.remove(); MODAL = null; }
 }
 
-// 표제어·훈음/독음·뜻 직접 수정 (한자: 한국식·일본식·훈음, 단어: 표제어·독음·뜻)
+// 같은 단어 지정 칸 (단어 수정 창): 검색어를 칠 때마다 최대 5개 드롭다운, 고르면 바로 지정
+function aliasEditor(k, it) {
+  const now = h('div', { className: 'alias-now' });
+  const hits = h('div', { className: 'alias-hits' });
+  const inp = h('input', { placeholder: '단어 · 읽기 · 뜻 검색' });
+  const showNow = () => {
+    const root = it.alias && DB.words[it.alias];
+    now.replaceChildren(
+      h('span', { className: 'muted', textContent: '동일 단어:' }),
+      h('span', { textContent: root ? `${root.base} (${root.reading || '-'})` : '없음' }),
+      ...(root ? [h('button', { type: 'button', className: 'ghost', textContent: '해제', onclick: () => { clearAlias(k); showNow(); } })] : []));
+  };
+  const pick = target => {
+    if (!setAlias(k, target)) return alert('같은 단어로 지정할 수 없습니다. (자기 자신이나 그 별칭)');
+    inp.value = '';
+    hits.replaceChildren();
+    showNow();
+  };
+  inp.oninput = () => {
+    const q = inp.value.trim();
+    hits.replaceChildren();
+    if (!q) return;
+    const found = Object.keys(DB.words).filter(o => {
+      if (o === k) return false;
+      const x = DB.words[o];
+      return [x.base, x.reading || '', meaningOf(x)].some(v => v.includes(q));
+    }).slice(0, 5);
+    if (!found.length) hits.append(h('p', { className: 'muted', textContent: '검색 결과가 없습니다.' }));
+    for (const o of found) {
+      const x = DB.words[o];
+      hits.append(h('button', { type: 'button', className: 'alias-hit', onclick: () => pick(o) },
+        h('b', { textContent: x.base }), ` (${x.reading || '-'}) `, h('span', { className: 'muted', textContent: meaningOf(x) })));
+    }
+  };
+  showNow();
+  return h('div', { className: 'alias-box' },
+    h('label', { className: 'fld' }, h('span', { textContent: '동일 단어 지정' }), inp),
+    now, hits);
+}
+
+// 표제어·독음·뜻 (단어) / 한국식·일본식·훈음 (한자) 직접 수정
+// 버튼 없이, 다른 곳을 누르면 자동 저장하고 닫힘. 필수 칸이 비어 있으면 저장하지 않고 닫힘
 function editForm(kind, k, it, rerender) {
   const word = kind === 'w';
-  const cancel = () => { EDIT_ITEM = null; rerender(); };
   const fields = [];
-  let save;
+  let check;   // 저장 가능하면 it 에 반영하고 true
+  let extra = [];
   if (word) {
     const bIn = h('input', { value: it.base });
     const rIn = h('input', { value: it.reading || '' });
     const mIn = h('input', { value: meaningOf(it) });
     fields.push(['표제어', bIn], ['독음', rIn], ['뜻 (쉼표로 구분)', mIn]);
-    save = () => {
+    extra = [aliasEditor(k, it)];
+    check = () => {
       const base = bIn.value.trim();
-      if (!base) return alert('표제어를 입력하세요.');
+      const reading = rIn.value.trim();
       const texts = mIn.value.split(',').map(t => t.trim()).filter(Boolean);
-      if (!texts.length) return alert('뜻을 입력하세요.');
+      if (!base || !reading || !texts.length) return false;
       it.meanings = texts.map(t => {
         const old = it.meanings.find(m => m.text === t);
         return { text: t, srcs: old ? old.srcs : [] };
       });
       it.base = base;
-      it.reading = rIn.value.trim();
-      saveDB(); EDIT_ITEM = null; rerender();
+      it.reading = reading;
+      return true;
     };
   } else {
     const koIn = h('input', { value: it.noKo ? '' : it.kanji });
     const jaIn = h('input', { value: it.ja || '' });
     const rIn = h('input', { value: it.reading || '' });
     fields.push(['한국식', koIn], ['일본식', jaIn], ['훈음', rIn]);
-    save = () => {
+    check = () => {
       const ko = koIn.value.trim();
       const ja = jaIn.value.trim();
-      if (!ko && !ja) return alert('한국식 또는 일본식 중 하나는 입력하세요.');
+      if (!ko && !ja) return false;
       it.noKo = !ko;
       if (ko) it.kanji = ko;
       it.ja = ja || ko;
       it.diff = !!ko && !!ja && ja !== ko;
       it.reading = rIn.value.trim();
-      saveDB(); EDIT_ITEM = null; rerender();
+      return true;
     };
   }
-  return h('div', { className: 'item edit-form' },
+  const form = h('div', { className: 'item edit-form' },
     ...fields.map(([label, input]) => h('label', { className: 'fld' }, h('span', { textContent: label }), input)),
-    h('div', { className: 'actions' },
-      h('button', { textContent: '취소', onclick: cancel }),
-      h('button', { textContent: '저장', className: 'primary', onclick: save })));
+    ...extra);
+  inlineEdit(form, () => {
+    if (check()) saveDB();
+    EDIT_ITEM = null;
+    rerender();
+  });
+  return form;
 }
 
 // 오답 기준: 한자 = A(한자→훈음) / B(훈음→한자), 단어 = WA(단어→뜻) / WB(뜻→단어). 'all' 은 둘 중 하나라도 틀린 것
@@ -386,8 +432,11 @@ function listKeys(word) {
 
 // ===== 목록 정렬 (화면·목록 다운로드 공통). 기본은 최초 등장순 =====
 const SORT_STATE = { k: { by: 'first', dir: 'asc' }, w: { by: 'first', dir: 'asc' } };
+// 단어 목록 '동일 단어만' 보기 (메뉴에서 켜고 끔). 켜져 있으면 필터 뒤 동일 단어 그룹만 남김
+let WALIAS = false;
 function sortKeys(keys, word) {
   const st = SORT_STATE[word ? 'w' : 'k'];
+  if (word && WALIAS) return aliasGroupKeys(keys, st.dir === 'desc');
   const src = word ? DB.words : DB.items;
   const dir = st.dir === 'desc' ? -1 : 1;
   const valueOf = k => {
@@ -433,15 +482,50 @@ function setLock(v) {
   renderList();
   renderWordList();
 }
-function updateLockBtns() {
-  for (const id of ['listLock', 'wlistLock']) $(id).textContent = LOCKED ? '중요·제외 편집' : '편집 잠금';
-}
 
 // 단어 목록 머리: 표제어 바로 오른쪽에 히라가나 독음
 function wordHead(w) {
   return h('div', { className: 'kj' },
     h('span', { className: 'font-ja', lang: 'ja', textContent: w.base }),
     h('span', { className: 'read-inline', lang: 'ja', textContent: w.reading && w.reading !== w.base ? w.reading : '' }));
+}
+
+// 동일 단어만 (단어 목록 정렬): 같은 대표로 묶인 단어만 골라, 묶음끼리 붙여서 보여 줌
+// 묶음 안은 대표 먼저, 그 다음 별칭(추가순). 묶음 순서는 묶음의 가장 이른 출처 기준 (desc면 반대)
+function aliasGroupKeys(keys, desc) {
+  const groups = new Map();
+  for (const k of keys) {
+    const r = DB.words[k].alias || k;   // 별칭은 대표를 가리킴, 대표는 자기 자신
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(k);
+  }
+  const first = k => firstSourceOf(DB.words[k]);
+  const list = [...groups.entries()].filter(([, g]) => g.length >= 2).map(([r, g]) => {
+    const members = g.slice().sort((a, b) => {
+      if (a === r) return -1;
+      if (b === r) return 1;
+      const fa = first(a), fb = first(b);
+      if (!fa || !fb) return (!fa) - (!fb);
+      return cmpSource(fa, fb);
+    });
+    const earliest = members.map(first).filter(Boolean).sort(cmpSource)[0] || null;
+    return { members, earliest };
+  });
+  list.sort((x, y) => {
+    if (!x.earliest || !y.earliest) return (!x.earliest) - (!y.earliest);
+    return (desc ? -1 : 1) * cmpSource(x.earliest, y.earliest);
+  });
+  return list.flatMap(g => g.members);
+}
+
+// 동일 단어 표시 줄 (동일 단어만 보기에서만): 별칭은 대표를, 대표는 별칭 개수를 보여 줌
+function aliasTag(k, it) {
+  if (it.alias) {
+    const root = DB.words[it.alias];
+    return h('div', { className: 'muted alias-tag', textContent: `↳ 동일 단어: ${root ? root.base : it.alias}` });
+  }
+  const n = Object.values(DB.words).filter(o => o.alias === k).length;
+  return h('div', { className: 'muted alias-tag', textContent: `동일 단어 대표 · 별칭 ${n}개` });
 }
 
 // 목록 항목: 훈음/뜻·표제어를 누르면 노트, ⋯ 메뉴에서 노트·힌트·정보·수정·삭제
@@ -486,6 +570,7 @@ function listItem(kind, k, it) {
         { label: '삭제', danger: true, run: () => deleteListItem(kind, k, it) },
       ], rerender))));
 
+  if (word && WALIAS) wrap.append(aliasTag(k, it));
   const readLine = word ? meaningOf(it) : readingOf(it);
   const tap = h('div', { className: 'tap', textContent: readLine, onclick: toggleNote });
   if (hinting) {
@@ -518,7 +603,6 @@ function setWrongSel(selId, chkId) {
 function renderListFor(word) {
   const pre = word ? 'w' : '';
   INLINE = null;
-  updateLockBtns();
   const q = $(pre + 'search').value.trim();
   const body = $(pre + 'listBody');
   body.innerHTML = '';
@@ -679,6 +763,18 @@ function menuBtn(items, after) {
       openPopup(items, { x: r.right, y: r.bottom, right: true, btn, after: after || renderSources });
     },
   });
+}
+
+// 목록 메뉴 (▾): 중요·제외 편집 잠금, 동일 단어만 보기(단어 목록), 목록 다운로드
+function toolsMenu(e, word) {
+  e.stopPropagation();
+  const btn = e.currentTarget;
+  if (POPUP && POPUP_BTN === btn) return closePopup();
+  const r = btn.getBoundingClientRect();
+  const items = [{ label: LOCKED ? '중요·제외 편집' : '편집 잠금', run: () => setLock(!LOCKED) }];
+  if (word) items.push({ label: WALIAS ? '전체 단어 보기' : '동일 단어만 보기', run: () => { WALIAS = !WALIAS; WLIST_PAGE = 1; } });
+  items.push({ label: '목록 다운로드', run: () => exportList(word) });
+  openPopup(items, { x: r.right, y: r.bottom, right: true, btn, after: word ? renderWordList : renderList });
 }
 
 // 폴더 선택 항목: 폴더 미지정 + 각 폴더 (현재 폴더는 표시)
@@ -955,7 +1051,7 @@ function renderUploadPreview() {
     line('종류', '단어');
     line('전체', `${wp.total}개`);
     line('신규', `${wp.add}개`);
-    line('이미 있음', `${wp.dup}개 (뜻 추가 ${wp.newMean}개)`);
+    line('이미 있음', `${wp.dup}개 (뜻 추가 ${wp.newMean}개) · 동일 단어 ${wp.alias}개 (저장 시 자동 연결)`);
     line('완료 제외 예정', `${wp.autoEx}개`);
     line('건너뜀', `품사 ${parsed.skippedPos}행 · 제외 열 ${parsed.skippedEx}행`);
   } else {
@@ -1099,10 +1195,8 @@ document.querySelectorAll('input[name=homeKind]').forEach(r => { r.onchange = ()
   HOME_MODE = null;
   renderHome();
 }; });
-$('listLock').onclick = () => setLock(!LOCKED);
-$('wlistLock').onclick = () => setLock(!LOCKED);
-$('listExport').onclick = () => exportList(false);
-$('wlistExport').onclick = () => exportList(true);
+$('listMenu').onclick = e => toolsMenu(e, false);
+$('wlistMenu').onclick = e => toolsMenu(e, true);
 $('wlistExcl').onchange = wlistChanged;
 
 function submitNewFolder() {

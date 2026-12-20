@@ -353,25 +353,25 @@ input.sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflo
 /* 홈: 외우기 / 목록 선택, 목록 머리줄(전체 개수 · 페이지) */
 .view-seg { margin: 0 0 12px; }
 .home-part { margin-top: 4px; }
-.list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
-.list-head .list-count { margin: 0; }
-.list-head .pager { margin: 0; }
 /* 데이터 관리: 소제목과 설명 사이 간격 */
 #tabData h3 { margin: 16px 0 2px; }
 #tabData p { margin: 0 0 8px; }
 
 /* 외우기 설정: 모드 선택과 범위 선택을 붙여서, 방식은 아래 */
 #studyPart .mode-seg { margin-bottom: 0; }
-/* 목록 머리줄: 전체 n개 · 페이지 · 편집 · 내보내기 한 줄 */
-.list-head { flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* 목록 머리줄: 전체 개수(왼쪽) · 편집·내보내기(오른쪽) */
+.list-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .list-head .list-count { margin: 0; }
-.list-head .pager { margin: 0; }
-.list-head .pager .stepper, .list-head .stepper { margin: 0; }
-.list-head .stepper button { width: 30px; height: 34px; }
-.list-head .pager span { min-width: 50px; }
-.head-tools { display: flex; gap: 6px; }
-.head-tools button { font-size: .85rem; padding: 6px 8px; }
-.head-tools button[id$="Lock"] { min-width: 112px; }
+.head-tools { display: flex; gap: 6px; margin-left: auto; }
+.head-tools button { font-size: .85rem; height: 36px; padding: 0 10px; }
+#listMenu, #wlistMenu { width: 82px; }
+/* 목록 페이지줄: 페이지 · 페이지당 개수 (왼쪽), 정렬 (오른쪽) */
+.page-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: nowrap; gap: 6px; margin: 10px 0 8px; }
+.page-row .pager { margin: 0; }
+.page-row .stepper { margin: 0; }
+.page-row .stepper button { width: 30px; height: 34px; }
+.page-row .pager .pg-of { min-width: 0; }
+.page-row .sort-tools { margin-left: 0; }
 .home-setup { margin-top: 0; }
 
 /* 붙은 탭: 사이 선은 하나만 (위쪽 탭의 아래선 없애고, 아래 탭은 모서리 맞춤) */
@@ -380,22 +380,16 @@ input.sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflo
 #studyPart .mode-seg { border-radius: 10px 10px 0 0; }
 /* 설정: 설정 초기화는 시작 버튼 아래 오른쪽 */
 .reset-row { display: flex; justify-content: flex-end; margin-top: 6px; }
-/* 목록 머리줄: 전체 개수 바로 뒤에 적당히 띄워서 */
-#listPagerTop, #wlistPagerTop { margin-left: 6px; }
 
 /* 홈: 외우기/목록 이 위, 한자/단어 가 아래 (붙은 탭 선 하나) */
 .view-seg { border-top: 1px solid var(--line); border-radius: 10px 10px 0 0; margin: 14px 0 0; }
 .kind-seg { border-top: none; border-radius: 0 0 10px 10px; margin: 0 0 12px; }
-/* 목록 머리줄: 왼쪽부터 차례로 (전체 n개 바로 뒤에 페이지 선택) */
-.list-head { justify-content: flex-start; }
 
 /* 관리: 오버레이 (위쪽 제목줄은 가리지도 흐려지지도 않음) */
 .top { position: relative; z-index: 50; }
 .overlay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; justify-content: center; align-items: flex-start; padding: 12px; box-sizing: border-box; background: rgba(0, 0, 0, .18); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .overlay[hidden] { display: none; }
 .overlay-box { width: 100%; max-width: 600px; max-height: 100%; overflow-y: auto; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-/* 목록 머리줄: 편집 · 내보내기 오른쪽 정렬 */
-.head-tools { margin-left: auto; }
 
 /* v51 */
 #studyPart .mode-seg { border-radius: 10px; margin: 0 0 12px; }
@@ -415,11 +409,11 @@ input.sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflo
 .choose-row .seg { flex: 1; min-width: 0; margin: 0; border-radius: 8px; }
 .pager-wrap { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .pager input, .pager .pg-of { box-sizing: border-box; text-align: center; font-weight: 600; }
-.list-head .pager .pg-of, .pager .pg-of { min-width: 0; }
+.pager .pg-of { min-width: 0; }
 .pager input { height: 28px; margin: 0 2px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); -moz-appearance: textfield; appearance: textfield; }
 .pager input::-webkit-inner-spin-button, .pager input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .pager .pg-of { padding: 0 6px 0 2px; white-space: nowrap; }
-.size-sel { height: 36px; padding: 0 22px 0 10px; line-height: normal; text-align: center; text-align-last: center; }
+.size-sel { height: 36px; width: auto; padding: 0 12px 0 6px; line-height: normal; text-align: center; text-align-last: center; }
 .read-inline { margin-left: 8px; font-size: 1rem; }
 .filter-row select { text-align: center; text-align-last: center; margin-left: -8px; }
 .filter-row select:disabled { opacity: .45; color: var(--muted); }
@@ -433,8 +427,17 @@ input.sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflo
 .ep-tools .chk { display: inline-flex; align-items: center; min-height: 34px; padding: 0; margin: 0; font-size: .9rem; }
 .ep-tools .ghost-btn, .sel-btns button { height: 34px; padding: 0 10px; margin: 0; font-size: .9rem; display: inline-flex; align-items: center; justify-content: center; }
 .sel-btns { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
-.sort-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
-.sort-tools select { margin-left: 0; height: 34px; padding: 0 22px 0 8px; font-size: .9rem; }
-.sort-tools button { height: 34px; padding: 0 10px; font-size: .9rem; }
+.sort-tools { margin-left: auto; display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+.sort-tools select { margin-left: 0; height: 34px; width: auto; padding: 0 20px 0 6px; font-size: .9rem; border: none; border-radius: 0; background: transparent; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0.5 0.5 4 4 7.5 0.5' fill='none' stroke='%23888' stroke-width='1.2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
+.sort-tools button { height: 34px; padding: 0 10px; font-size: .9rem; border: none; border-left: 1px solid var(--line); border-radius: 0; background: transparent; }
 .sort-tools button:disabled { opacity: .45; color: var(--muted); }
-.sort-tools button { width: 34px; padding: 0; font-size: 1.3rem; font-weight: 700; line-height: 1; }
+.sort-tools button { width: 22px; padding: 0; font-size: .95rem; font-weight: 700; line-height: 1;  flex: 0 0 22px; }
+#listSort { width: 108px; font-size: .85rem; }
+#wlistSort { width: 108px; font-size: .85rem; }
+
+/* 동일 단어 지정 (단어 수정 창) */
+.alias-now { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; font-size: .9rem; }
+.alias-now .ghost { height: 30px; padding: 0 10px; }
+.alias-hits { display: grid; gap: 4px; margin-bottom: 8px; }
+.alias-tag { font-size: .85rem; margin: 2px 0 4px; }
+.alias-hit { width: 100%; text-align: left; font-size: .9rem; padding: 6px 10px; }

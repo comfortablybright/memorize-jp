@@ -102,6 +102,7 @@ function normalizeDB(db) {
   for (const m of RESULT_MODES) if (!db.results[m]) db.results[m] = {};
   migrateWB(db);
   migrateWords(db);
+  cleanAliases(db.words);
   return db;
 }
 
@@ -166,6 +167,7 @@ function loadDB() {
 }
 
 function saveDB() {
+  cleanAliases(DB.words);
   try {
     localStorage.setItem(DB_KEY, JSON.stringify(DB));
   } catch (e) {
@@ -487,29 +489,103 @@ function unseeWord(w, srcId) {
   syncSeen(w);
 }
 
+// ===== 같은 단어 (aliasing) =====
+// w.alias = 대표 단어의 키. 별칭 단어는 외우기(문제 수·에피소드 단어 수)에서 빠지고 단어 목록에만 남음
+// 대표 찾기: 별칭의 별칭을 따라감. 없는 대상·자기 자신·순환이면 null
+function resolveAlias(words, target, self) {
+  let cur = target;
+  for (let i = 0; i < 20; i++) {
+    if (!words[cur] || cur === self) return null;
+    if (!words[cur].alias) return cur;
+    cur = words[cur].alias;
+  }
+  return null;
+}
+
+// 별칭 정리: 대상이 없거나 순환이면 지우고, 대표가 바뀌었으면 새 대표로 맞춤
+function cleanAliases(words) {
+  for (const k of Object.keys(words)) {
+    if (!words[k].alias) continue;
+    const root = resolveAlias(words, words[k].alias, k);
+    if (root) words[k].alias = root; else delete words[k].alias;
+  }
+}
+
+// 수동 지정: k를 target의 대표에 연결 (target이 별칭이면 그 대표로). 실패하면 false
+function setAlias(k, target) {
+  const root = resolveAlias(DB.words, target, k);
+  if (!root) return false;
+  for (const o of Object.values(DB.words)) if (o.alias === k) o.alias = root; // k를 가리키던 별칭은 새 대표로
+  DB.words[k].alias = root;
+  saveDB();
+  return true;
+}
+
+function clearAlias(k) {
+  delete DB.words[k].alias;
+  saveDB();
+}
+
+// 같은 단어 후보: 독음이 같고, 뜻 토막(쉼표·슬래시로 나눈 것) 중 하나라도 같음
+function meaningTokens(w) {
+  const out = new Set();
+  for (const m of w.meanings) for (const t of String(m.text).split(/[,\/;]/)) { const n = normWord(t); if (n) out.add(n); }
+  return out;
+}
+function isSameWordCandidate(a, b) {
+  if (!a.reading || !b.reading || normWord(a.reading) !== normWord(b.reading)) return false;
+  const ta = meaningTokens(a);
+  for (const t of meaningTokens(b)) if (ta.has(t)) return true;
+  return false;
+}
+
+// 새 단어마다 같은 단어(대표)를 찾음. pool: 이미 있는 대표 후보, news: 새 단어 (앞에서부터 순서대로)
+// 새 단어끼리도 비교하며, 연결되지 않은 새 단어는 뒤 후보가 됨
+function planAliases(pool, news) {
+  const plan = new Map();
+  const cands = pool.slice();
+  for (const w of news) {
+    const hit = cands.find(o => o.key !== w.key && isSameWordCandidate(w, o));
+    if (hit) plan.set(w.key, hit.key); else cands.push(w);
+  }
+  return plan;
+}
+
+// 업로드 후: 새로 생긴 단어 중 같은 단어가 있는 것을 자동 연결
+function autoAlias(newKeys) {
+  const newSet = new Set(newKeys);
+  const pool = Object.values(DB.words).filter(o => !newSet.has(o.key) && !o.alias);
+  const news = newKeys.map(k => DB.words[k]).filter(Boolean);
+  for (const [k, t] of planAliases(pool, news)) DB.words[k].alias = t;
+}
+
 // 단어 업로드 미리보기
 function previewWordUpload(rows, date) {
-  const p = { total: 0, add: 0, dup: 0, newMean: 0, autoEx: 0 };
+  const p = { total: 0, add: 0, dup: 0, newMean: 0, autoEx: 0, alias: 0 };
   const groups = new Map();
   for (const r of rows) {
     const k = wordKey(r);
-    const g = groups.get(k) || { done: false, means: [] };
+    const g = groups.get(k) || { done: false, means: [], reading: '' };
     g.done = g.done || r.done;
     g.means.push(r.meaning);
+    if (!g.reading) g.reading = r.reading;
     groups.set(k, g);
   }
+  const news = [];
   for (const [k, g] of groups) {
     p.total++;
     const w = DB.words[k];
     if (!w) {
       p.add++;
       if (g.done) p.autoEx++;
+      news.push({ key: k, reading: g.reading, meanings: g.means.map(text => ({ text })) });
       continue;
     }
     p.dup++;
     if (g.means.some(m => !w.meanings.some(x => normWord(x.text) === normWord(m)))) p.newMean++;
     if ((g.done || w.done) && !w.excluded) p.autoEx++;
   }
+  p.alias = planAliases(Object.values(DB.words).filter(o => !o.alias), news).size;
   return p;
 }
 
@@ -537,7 +613,9 @@ function addWordRows(rows, srcId) {
 
 function applyWordUpload(rows, date, episode) {
   const src = findOrCreateSource(date, episode);
+  const before = new Set(Object.keys(DB.words));
   addWordRows(rows, src.id);
+  autoAlias(Object.keys(DB.words).filter(k => !before.has(k)));
   saveDB();
 }
 
@@ -664,17 +742,18 @@ function exportAll() {
   add('한자', [['한국식', '일본식', '훈음', '완료', '제외', '중요', '노트', '힌트', '등장목록', '한자→훈음', '훈음→한자']]
     .concat(Object.keys(DB.items).map(k => {
       const it = DB.items[k];
-      return [it.noKo ? '' : it.kanji, it.ja || '', it.reading || '',
+      // 두 칸 모두 채워진 것 = 다른 자형(diff). 같은 자형은 한국식 칸만 채움
+      return [it.noKo ? '' : it.kanji, (it.noKo || isDiff(it)) ? (it.ja || it.kanji) : '', it.reading || '',
         YN(it.done), YN(it.excluded), YN(it.important), it.note || '', it.radical || '', (it.seen || []).join(','),
         RES_TXT(DB.results.A[k]), RES_TXT(DB.results.B[k])];
     })));
-  add('단어', [['원형', '읽기', '뜻', '품사', '완료', '제외', '중요', '노트', '힌트', '뜻별등장목록', '단어→뜻', '뜻→단어']]
+  add('단어', [['원형', '읽기', '뜻', '품사', '완료', '제외', '중요', '노트', '힌트', '동일단어', '뜻별등장목록', '단어→뜻', '뜻→단어']]
     .concat(Object.keys(DB.words).map(k => {
       const w = DB.words[k];
       return [w.base || '', w.reading || '',
         w.meanings.map(m => m.text).join('\n'),
         w.pos || '',
-        YN(w.done), YN(w.excluded), YN(w.important), w.note || '', w.hint || '',
+        YN(w.done), YN(w.excluded), YN(w.important), w.note || '', w.hint || '', w.alias || '',
         w.meanings.map(m => (m.srcs || []).join(',')).join('\n'),
         RES_TXT(DB.results.WA[k]), RES_TXT(DB.results.WB[k])];
     })));
@@ -706,7 +785,7 @@ function importAll(buf) {
     if (!k) continue;
     db.items[k] = {
       kanji: ko || k, ja: ja || k, reading: cell(r, '훈음'), radical: cell(r, '힌트'),
-      noKo: !ko, diff: !!ko && !!ja && ja !== ko,
+      noKo: !ko, diff: !!ko && !!ja, // 두 칸 모두 입력 = 다른 자형 (업로드와 동일 규칙)
       important: cell(r, '중요') === 'O', excluded: cell(r, '제외') === 'O', done: cell(r, '완료') === 'O',
       note: String(r['노트'] ?? ''), seen: ids(r['등장목록']),
     };
@@ -726,6 +805,7 @@ function importAll(buf) {
       note: String(r['노트'] ?? ''), seen: [],
       meanings: texts.map((t, i) => ({ text: t.trim(), srcs: ids(srcs[i]) })).filter(m => m.text),
     };
+    if (cell(r, '동일단어')) w.alias = cell(r, '동일단어');
     syncSeen(w);
     db.words[k] = w;
     const a = cell(r, '단어→뜻'), b = cell(r, '뜻→단어');

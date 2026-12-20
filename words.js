@@ -4,6 +4,7 @@
 function candidateWords({ mode, groups, onlyWrong, onlyImp, withExcl, withDup }) {
   return Object.keys(DB.words).filter(k => {
     const w = DB.words[k];
+    if (w.alias) return false; // 같은 단어(별칭)는 외우기에 나오지 않음
     const first = firstSourceOf(w);
     if (!first) return false;
     if (!passCond(k, w, mode, { onlyWrong, onlyImp })) return false;

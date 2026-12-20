@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>일본어 외우기</title>
-  <link rel="stylesheet" href="style.css?v=62">
+  <link rel="stylesheet" href="style.css?v=68">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -111,9 +111,9 @@
         </select>
         <label class="chk"><input type="checkbox" id="listImp"><span>중요</span></label>
         <label class="chk"><input type="checkbox" id="listExcl"><span>제외</span></label>
-        <span class="sort-tools"><select id="listSort"><option value="first">최초 등장순</option><option value="kun">훈 가나다순</option><option value="on">음 가나다순</option></select><button type="button" class="ghost-btn" id="listDir" title="정렬 방향">↑</button></span>
       </div>
-      <div class="list-head"><p class="list-count" id="listHint"></p><div id="listPagerTop"></div><div class="head-tools"><button id="listLock" class="ghost" type="button"></button><button id="listExport" class="ghost" type="button">목록 다운로드</button></div></div>
+      <div class="list-head"><p class="list-count" id="listHint"></p><div class="head-tools"><button id="listMenu" class="ghost" type="button">더보기 ▾</button></div></div>
+      <div class="page-row"><div id="listPagerTop"></div><span class="sort-tools"><select id="listSort"><option value="first">추가순</option><option value="kun">훈 가나다순</option><option value="on">음 가나다순</option></select><button type="button" class="ghost-btn" id="listDir" title="정렬 방향">↑</button></span></div>
       <div id="listBody"></div>
     </section>
 
@@ -129,9 +129,9 @@
         </select>
         <label class="chk"><input type="checkbox" id="wlistImp"><span>중요</span></label>
         <label class="chk"><input type="checkbox" id="wlistExcl"><span>제외</span></label>
-        <span class="sort-tools"><select id="wlistSort"><option value="first">최초 등장순</option><option value="read">독음순</option></select><button type="button" class="ghost-btn" id="wlistDir" title="정렬 방향">↑</button></span>
       </div>
-      <div class="list-head"><p class="list-count" id="wlistHint"></p><div id="wlistPagerTop"></div><div class="head-tools"><button id="wlistLock" class="ghost" type="button"></button><button id="wlistExport" class="ghost" type="button">목록 다운로드</button></div></div>
+      <div class="list-head"><p class="list-count" id="wlistHint"></p><div class="head-tools"><button id="wlistMenu" class="ghost" type="button">더보기 ▾</button></div></div>
+      <div class="page-row"><div id="wlistPagerTop"></div><span class="sort-tools"><select id="wlistSort"><option value="first">추가순</option><option value="read">독음순</option></select><button type="button" class="ghost-btn" id="wlistDir" title="정렬 방향">↑</button></span></div>
       <div id="wlistBody"></div>
     </section>
   </section>
@@ -391,9 +391,9 @@
 
 </main>
 
-<script src="db.js?v=62"></script>
-<script src="study.js?v=62"></script>
-<script src="words.js?v=62"></script>
-<script src="app.js?v=62"></script>
+<script src="db.js?v=68"></script>
+<script src="study.js?v=68"></script>
+<script src="words.js?v=68"></script>
+<script src="app.js?v=68"></script>
 </body>
 </html>
