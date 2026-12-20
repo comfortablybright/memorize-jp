@@ -375,8 +375,12 @@ function editForm(kind, k, it, rerender) {
   }
   const form = h('div', { className: 'item edit-form' },
     ...fields.map(([label, input]) => h('label', { className: 'fld' }, h('span', { textContent: label }), input)),
-    ...extra);
-  inlineEdit(form, () => {
+    ...extra,
+    h('div', { className: 'actions' },
+      h('button', { textContent: '취소', onclick: () => { INLINE = null; EDIT_ITEM = null; rerender(); } }),
+      h('button', { textContent: '저장', className: 'primary', onclick: () => finish() })));
+  // 저장 버튼 · 바깥 클릭 모두 같은 저장 처리 (필수값 비면 저장 안 하고 닫힘)
+  const finish = inlineEdit(form, () => {
     if (check()) saveDB();
     EDIT_ITEM = null;
     rerender();
@@ -570,7 +574,7 @@ function listItem(kind, k, it) {
         { label: '삭제', danger: true, run: () => deleteListItem(kind, k, it) },
       ], rerender))));
 
-  if (word && WALIAS) wrap.append(aliasTag(k, it));
+  if (word && (WALIAS || it.alias)) wrap.append(aliasTag(k, it)); // 지정한 쪽(별칭)은 항상 표시, 동일 단어만 보기에서는 대표도 표시
   const readLine = word ? meaningOf(it) : readingOf(it);
   const tap = h('div', { className: 'tap', textContent: readLine, onclick: toggleNote });
   if (hinting) {
