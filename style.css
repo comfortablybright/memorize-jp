@@ -84,6 +84,9 @@ button.wrong { background: var(--ng); border-color: var(--ng); color: #fff; }
 button.ghost { background: none; }
 
 input[type=checkbox], input[type=radio] { width: auto; padding: 0; }
+.search-box { position: relative; }
+.search-box input { padding-right: 38px; }
+.search-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; padding: 0; border: none; background: transparent; font-size: 1.3rem; line-height: 1; color: var(--muted); cursor: pointer; }
 input[type=text], input:not([type]), input[type=number], input[type=date], textarea, input[type=file] {
   width: 100%;
 }
@@ -251,7 +254,9 @@ input.sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflo
 .actions button { flex: 1; }
 
 .score { font-size: 1.6rem; font-weight: 700; }
-.wrong-list li { margin: 6px 0; }
+.right-box { margin: 12px 0; }
+.right-box summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.edit-chks { display: flex; gap: 14px; }
 
 /* 팝업 메뉴 (⋯ 누르면 뜨는 우클릭 메뉴 같은 것) */
 .ctx-menu {

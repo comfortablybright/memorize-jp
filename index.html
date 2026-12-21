@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>일본어 외우기</title>
-  <link rel="stylesheet" href="style.css?v=70">
+  <link rel="stylesheet" href="style.css?v=73">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -101,7 +101,7 @@
 
     <!-- 목록: 한자 -->
     <section id="list" class="home-part" hidden>
-      <input id="search" placeholder="한자 · 훈음 검색">
+      <div class="search-box"><input id="search" placeholder="한자 · 훈음 검색"><button type="button" class="search-x" id="searchX" hidden aria-label="검색어 지우기">×</button></div>
       <div class="chk-row filter-row">
         <label class="chk"><input type="checkbox" id="listWrong"><span>오답</span></label>
         <select id="listWrongMode">
@@ -119,7 +119,7 @@
 
     <!-- 목록: 단어 -->
     <section id="wordlist" class="home-part" hidden>
-      <input id="wsearch" placeholder="단어 · 읽기 · 뜻 검색">
+      <div class="search-box"><input id="wsearch" placeholder="단어 · 읽기 · 뜻 검색"><button type="button" class="search-x" id="wsearchX" hidden aria-label="검색어 지우기">×</button></div>
       <div class="chk-row filter-row">
         <label class="chk"><input type="checkbox" id="wlistWrong"><span>오답</span></label>
         <select id="wlistWrongMode">
@@ -226,8 +226,8 @@
     <div class="study-top"><b class="mode-name">단어 → 뜻</b><span class="prog" id="progWA"></span></div>
     <div class="card">
       <div class="big font-ja" id="wA-word" lang="ja"></div>
+      <div class="muted" id="wA-hint"></div>
     </div>
-    <div class="muted" id="wA-hint"></div>
     <div class="field">
       <label for="ansWA">뜻</label>
       <input id="ansWA" autocomplete="off">
@@ -295,8 +295,8 @@
     <div class="study-top"><b class="mode-name">뜻 → 단어 (타자)</b><span class="prog" id="progWBT"></span></div>
     <div class="card">
       <div class="big" id="wbt-mean" style="font-size:1.6rem"></div>
+      <div class="muted" id="wbt-hint"></div>
     </div>
-    <div class="muted" id="wbt-hint"></div>
     <div class="field">
       <label for="ansWBTWord">단어</label>
       <input id="ansWBTWord" autocomplete="off" lang="ja">
@@ -312,7 +312,11 @@
   <section id="result" class="screen" hidden>
     <p class="score" id="score"></p>
     <h2>오답</h2>
-    <ul class="wrong-list" id="wrongList"></ul>
+    <div id="wrongList"></div>
+    <details class="right-box">
+      <summary>정답 목록</summary>
+      <div id="rightList"></div>
+    </details>
     <div class="row">
       <button data-go="home" class="primary">돌아가기</button>
     </div>
@@ -391,9 +395,9 @@
 
 </main>
 
-<script src="db.js?v=70"></script>
-<script src="study.js?v=70"></script>
-<script src="words.js?v=70"></script>
-<script src="app.js?v=70"></script>
+<script src="db.js?v=73"></script>
+<script src="study.js?v=73"></script>
+<script src="words.js?v=73"></script>
+<script src="app.js?v=73"></script>
 </body>
 </html>

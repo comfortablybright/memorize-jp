@@ -93,31 +93,17 @@ function wordRecord(ok, input) {
 }
 
 function finishWordStudy() {
-  const total = STUDY.records.length;
-  const correct = STUDY.records.filter(r => r.ok).length;
-  $('score').textContent = `정답 ${correct} / ${total}`;
-
-  const ul = $('wrongList');
-  ul.innerHTML = '';
-  for (const r of STUDY.records.filter(r => !r.ok)) {
-    const w = DB.words[r.kanji];
-    const extra = [];
-    if (r.input) extra.push(`내 답: ${r.input}`);
-    if (w.note) extra.push(`노트: ${w.note}`);
-    const tail = ` ${w.reading} · ${meaningOf(w)}` + (extra.length ? `  ·  ${extra.join('  ·  ')}` : '');
-    ul.append(h('li', {}, wordLine(w, false), h('span', { textContent: tail })));
-  }
-  if (!ul.children.length) ul.append(h('li', { className: 'muted', textContent: '오답 없음' }));
+  renderResult();
   go('result');
 }
 
 function setWordExcluded(v) {
-  DB.words[curWord()].excluded = v;
+  setWordFlags(curWord(), { excluded: v });
   saveDB();
 }
 
 function setWordImportant(v) {
-  DB.words[curWord()].important = v;
+  setWordFlags(curWord(), { important: v });
   saveDB();
 }
 

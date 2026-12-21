@@ -47,8 +47,8 @@ function go(name) {
   if (name === 'sources') { openManage(); return; }
   if (name === 'list' || name === 'wordlist') { HOME_VIEW = 'list'; HOME_KIND = name === 'list' ? 'k' : 'w'; name = 'home'; }
   document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== name; });
-  if (name !== 'list') $('search').value = ''; // 목록 화면을 나가면 검색어 지우기
-  if (name !== 'wordlist') $('wsearch').value = '';
+  if (name !== 'list') { $('search').value = ''; $('searchX').hidden = true; } // 목록 화면을 나가면 검색어 지우기
+  if (name !== 'wordlist') { $('wsearch').value = ''; $('wsearchX').hidden = true; }
   window.scrollTo(0, 0);
   if (RENDER[name]) RENDER[name]();
 }
@@ -348,10 +348,16 @@ function editForm(kind, k, it, rerender) {
       const reading = rIn.value.trim();
       const texts = mIn.value.split(',').map(t => t.trim()).filter(Boolean);
       if (!base || !reading || !texts.length) return false;
+      const oldSeen = it.seen.slice();
       it.meanings = texts.map(t => {
-        const old = it.meanings.find(m => m.text === t);
-        return { text: t, srcs: old ? old.srcs : [] };
+        const old = it.meanings.find(m => normWord(m.text) === normWord(t));
+        return { text: t, srcs: old ? old.srcs.slice() : [] };
       });
+      // 수정 때 빠진 출처는 첫 뜻에 붙여 둠 (출처가 사라지면 최초 정보와 외우기 대상이 빠짐)
+      const kept = new Set(it.meanings.flatMap(m => m.srcs));
+      const lost = oldSeen.filter(s => !kept.has(s));
+      if (lost.length) it.meanings[0].srcs.push(...lost);
+      syncSeen(it);
       it.base = base;
       it.reading = reading;
       return true;
@@ -373,15 +379,34 @@ function editForm(kind, k, it, rerender) {
       return true;
     };
   }
+  // 노트 · 힌트(한자는 부수 칸) · 중요 · 제외 도 같이 수정
+  const hintField = word ? 'hint' : 'radical';
+  const noteIn = h('textarea', { rows: 2, placeholder: '노트' });
+  noteIn.value = it.note || '';
+  const hintIn = h('input', { value: it[hintField] || '' });
+  const impIn = h('input', { type: 'checkbox', checked: !!it.important });
+  const exIn = h('input', { type: 'checkbox', checked: !!it.excluded });
+  fields.push(['노트', noteIn], ['힌트', hintIn]);
+  const checkAll = () => {
+    if (!check()) return false;   // 필수값이 비면 아무것도 저장하지 않음
+    it.note = noteIn.value.trim();
+    it[hintField] = hintIn.value.trim();
+    if (word) setWordFlags(k, { important: impIn.checked, excluded: exIn.checked });
+    else { it.important = impIn.checked; it.excluded = exIn.checked; }
+    return true;
+  };
   const form = h('div', { className: 'item edit-form' },
     ...fields.map(([label, input]) => h('label', { className: 'fld' }, h('span', { textContent: label }), input)),
     ...extra,
+    h('div', { className: 'edit-chks' },
+      h('label', { className: 'excl' }, impIn, ' 중요'),
+      h('label', { className: 'excl' }, exIn, ' 제외')),
     h('div', { className: 'actions' },
       h('button', { textContent: '취소', onclick: () => { INLINE = null; EDIT_ITEM = null; rerender(); } }),
       h('button', { textContent: '저장', className: 'primary', onclick: () => finish() })));
   // 저장 버튼 · 바깥 클릭 모두 같은 저장 처리 (필수값 비면 저장 안 하고 닫힘)
   const finish = inlineEdit(form, () => {
-    if (check()) saveDB();
+    if (checkAll()) saveDB();
     EDIT_ITEM = null;
     rerender();
   });
@@ -533,11 +558,11 @@ function aliasTag(k, it) {
 }
 
 // 목록 항목: 훈음/뜻·표제어를 누르면 노트, ⋯ 메뉴에서 노트·힌트·정보·수정·삭제
-function listItem(kind, k, it) {
+function listItem(kind, k, it, again, free = false) {
   const word = kind === 'w';
   const id = kind + ':' + k;
   const field = word ? 'hint' : 'radical';
-  const rerender = word ? renderWordList : renderList;
+  const rerender = again || (word ? renderWordList : renderList);
   const open = OPEN_LIST === id;
   const hinting = HINT_EDIT === id;
   const cur = it[field] || '';
@@ -556,10 +581,10 @@ function listItem(kind, k, it) {
     h('div', { style: 'display:flex;gap:10px;align-items:center' },
       ...flags,
       h('label', { className: 'excl' },
-        h('input', { type: 'checkbox', checked: !!it.important, disabled: LOCKED, onchange: e => { it.important = e.target.checked; saveDB(); } }),
+        h('input', { type: 'checkbox', checked: !!it.important, disabled: LOCKED && !free, onchange: e => { if (word) setWordFlags(k, { important: e.target.checked }); else it.important = e.target.checked; saveDB(); } }),
         ' 중요'),
       h('label', { className: 'excl' },
-        h('input', { type: 'checkbox', checked: !!it.excluded, disabled: LOCKED, onchange: e => { it.excluded = e.target.checked; saveDB(); } }),
+        h('input', { type: 'checkbox', checked: !!it.excluded, disabled: LOCKED && !free, onchange: e => { if (word) setWordFlags(k, { excluded: e.target.checked }); else it.excluded = e.target.checked; saveDB(); } }),
         ' 제외'),
       menuBtn([
         { label: '노트 입력', run: () => { OPEN_LIST = id; } },
@@ -971,11 +996,14 @@ function pickReplaceFile(s) {
     onchange: async e => {
       const f = e.target.files[0];
       if (!f) return;
-      const parsed = parseEpisodeFile(await f.arrayBuffer());
-      if (parsed.type === 'error') {
-        return alert(`한자·단어 형식이 아닙니다. 없는 열: ${parsed.missing.join(', ')}`);
-      }
-      if (parsed.type === 'word') { warnKanjiReading(parsed); return replaceWordFile(s, parsed); }
+      const buf = await f.arrayBuffer();
+      // 단어 목록 탭이면 단어 열, 한자 목록 탭이면 한자 열 체크
+      const want = kindOf(s);
+      const miss = replaceMissingCols(buf, want);
+      if (miss.length) return alert(`${want === 'word' ? '단어' : '한자'} 목록 교체 파일이 아닙니다. 없는 열: ${miss.join(', ')}`);
+      const parsed = parseEpisodeFile(buf);
+      if (want === 'word') { warnKanjiReading(parsed); return replaceWordFile(s, parsed); }
+      if (parsed.type !== 'kanji') return alert('한자 목록 교체 파일이 아닙니다 (단어 열이 들어 있음).');
       const rows = parsed.rows;
       if (!rows.length) return alert('읽을 한자가 없습니다. 韓 열을 확인하세요.');
       if (parsed.warnings.length) alert(`⚠ 경고 ${parsed.warnings.length}건 (건너뜀)\n` + parsed.warnings.join('\n'));
@@ -1174,6 +1202,14 @@ $('wsearch').oninput = wlistChanged;
 
 
 $('search').oninput = listChanged;
+// 검색창 × : 검색어를 지우고 전체 목록으로
+function bindSearchX(inputId, btnId, onChange) {
+  const inp = $(inputId), btn = $(btnId);
+  inp.addEventListener('input', () => { btn.hidden = !inp.value; });
+  btn.onclick = () => { inp.value = ''; btn.hidden = true; onChange(); inp.focus(); };
+}
+bindSearchX('search', 'searchX', listChanged);
+bindSearchX('wsearch', 'wsearchX', wlistChanged);
 $('listImp').onchange = listChanged;
 $('wlistImp').onchange = wlistChanged;
 $('upFolderBtn').onclick = e => {

@@ -272,20 +272,30 @@ function record(ok, input) {
 
 function finishStudy() {
   if (isWordMode(STUDY.mode)) return finishWordStudy();
-  const total = STUDY.records.length;
-  const correct = STUDY.records.filter(r => r.ok).length;
-  $('score').textContent = `정답 ${correct} / ${total}`;
-
-  const ul = $('wrongList');
-  ul.innerHTML = '';
-  for (const r of STUDY.records.filter(r => !r.ok)) {
-    const it = DB.items[r.kanji];
-    const extra = [];
-    if (STUDY.mode === 'A' && r.input) extra.push(`내 답: ${r.input}`);
-    if (it.note) extra.push(`노트: ${it.note}`);
-    const tail = ` ${readingOf(it)}` + (extra.length ? `  ·  ${extra.join('  ·  ')}` : '');
-    ul.append(h('li', {}, kanjiLine(it, false), h('span', { textContent: tail })));
-  }
-  if (!ul.children.length) ul.append(h('li', { className: 'muted', textContent: '오답 없음' }));
+  renderResult();
   go('result');
+}
+
+// 최종 정오 화면 (한자·단어 공통): 오답은 목록 항목과 같은 모양 + 내 답, 정답 목록은 접어서 표시
+// 항목에서 바로 힌트·노트·수정·중요/제외 가능 (바뀌면 이 화면을 다시 그림)
+function renderResult() {
+  INLINE = null;
+  const word = isWordMode(STUDY.mode);
+  const src = word ? DB.words : DB.items;
+  const kind = word ? 'w' : 'k';
+  const correct = STUDY.records.filter(r => r.ok).length;
+  $('score').textContent = `정답 ${correct} / ${STUDY.records.length}`;
+  const build = (ok, boxId) => {
+    const box = $(boxId);
+    box.innerHTML = '';
+    const recs = STUDY.records.filter(r => r.ok === ok);
+    if (!recs.length) box.append(h('p', { className: 'muted', textContent: ok ? '정답 없음' : '오답 없음' }));
+    for (const r of recs) {
+      const item = listItem(kind, r.kanji, src[r.kanji], renderResult, true);
+      if (!ok && r.input && EDIT_ITEM !== kind + ':' + r.kanji) item.append(h('div', { className: 'muted', textContent: `내 답: ${r.input}` }));
+      box.append(item);
+    }
+  };
+  build(false, 'wrongList');
+  build(true, 'rightList');
 }

@@ -154,7 +154,8 @@ function migrateWords(db) {
       delete R[k];
     }
   }
-  for (const w of Object.values(db.words)) syncSeen(w);
+  // 출처 목록(seen)은 저장된 값을 그대로 씀 (뜻 출처에서 다시 계산하면 뜻 수정 때 최초 정보가 사라짐)
+  for (const w of Object.values(db.words)) if (!Array.isArray(w.seen)) syncSeen(w);
 }
 
 function loadDB() {
@@ -259,6 +260,20 @@ const WORD_COLS = ['원형', '읽기', '뜻', '품사']; // 완료 열은 선택
 // 훈음에 컴마와 슬래시가 섞여 있으면 처리하지 않음
 function hasMixedSep(reading) {
   return reading.includes(',') && reading.includes('/');
+}
+
+// 교체 파일 열 체크: 단어 목록은 단어 열, 한자 목록은 한자 열이 있어야 함 (없는 열 이름 반환)
+function replaceMissingCols(buf, kind) {
+  const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+  const head = (rows[0] || []).map(v => String(v).trim());
+  const has = c => head.indexOf(c) >= 0;
+  if (kind === 'word') return WORD_COLS.filter(c => !has(c));
+  const miss = [];
+  if (!has('韓')) miss.push('韓');
+  if (!has('日')) miss.push('日');
+  if (!has('훈음') && !has('한국어 훈음')) miss.push('훈음');
+  return miss;
 }
 
 function parseEpisodeFile(buf) {
@@ -509,6 +524,27 @@ function cleanAliases(words) {
     const root = resolveAlias(words, words[k].alias, k);
     if (root) words[k].alias = root; else delete words[k].alias;
   }
+  // 중요·제외는 같은 단어(대표·별칭) 묶음이 공유: 묶음 안에 하나라도 켜져 있으면 전체 켜짐
+  const agg = {};
+  for (const k of Object.keys(words)) {
+    const w = words[k];
+    if (!w.alias || !words[w.alias]) continue;
+    const r = w.alias;
+    agg[r] = agg[r] || { important: !!words[r].important, excluded: !!words[r].excluded };
+    agg[r].important = agg[r].important || !!w.important;
+    agg[r].excluded = agg[r].excluded || !!w.excluded;
+  }
+  for (const r of Object.keys(agg)) {
+    Object.assign(words[r], agg[r]);
+    for (const o of Object.values(words)) if (o.alias === r) Object.assign(o, agg[r]);
+  }
+}
+
+// 단어 중요·제외 설정: 같은 단어 묶음(대표·별칭) 전체에 공유
+function setWordFlags(k, flags) {
+  const root = DB.words[k].alias || k;
+  Object.assign(DB.words[root], flags);
+  for (const o of Object.values(DB.words)) if (o.alias === root) Object.assign(o, flags);
 }
 
 // 수동 지정: k를 target의 대표에 연결 (target이 별칭이면 그 대표로). 실패하면 false
