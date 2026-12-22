@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>일본어 외우기</title>
-  <link rel="stylesheet" href="style.css?v=73">
+  <link rel="stylesheet" href="style.css?v=77">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -63,7 +63,7 @@
             <div class="ep-tools">
               <label class="chk"><input type="checkbox" id="with-dup"><span>중복 포함</span></label>
               <span class="sel-btns"><button type="button" class="ghost-btn" id="epAll">전체선택</button><button type="button" class="ghost-btn" id="epNone">전체해제</button></span>
-              <button type="button" class="ghost-btn" id="epToggle">펼치기 ▾</button>
+              <button type="button" class="ghost-btn arrow-btn" id="epToggle" aria-label="범위 펼치기">▾</button>
             </div>
             <div id="epList" hidden></div>
           </div>
@@ -101,6 +101,14 @@
 
     <!-- 목록: 한자 -->
     <section id="list" class="home-part" hidden>
+      <div class="src-box ep-panel" id="srcBox">
+        <div class="ep-tools">
+          <span class="ep-tag">범위</span>
+          <span class="sel-btns"><button type="button" class="ghost-btn" id="srcAll">전체선택</button><button type="button" class="ghost-btn" id="srcNone">전체해제</button></span>
+          <button type="button" class="ghost-btn arrow-btn" id="srcToggle" aria-label="범위 펼치기">▾</button>
+        </div>
+        <div id="srcList" hidden></div>
+      </div>
       <div class="search-box"><input id="search" placeholder="한자 · 훈음 검색"><button type="button" class="search-x" id="searchX" hidden aria-label="검색어 지우기">×</button></div>
       <div class="chk-row filter-row">
         <label class="chk"><input type="checkbox" id="listWrong"><span>오답</span></label>
@@ -119,6 +127,14 @@
 
     <!-- 목록: 단어 -->
     <section id="wordlist" class="home-part" hidden>
+      <div class="src-box ep-panel" id="wsrcBox">
+        <div class="ep-tools">
+          <span class="ep-tag">범위</span>
+          <span class="sel-btns"><button type="button" class="ghost-btn" id="wsrcAll">전체선택</button><button type="button" class="ghost-btn" id="wsrcNone">전체해제</button></span>
+          <button type="button" class="ghost-btn arrow-btn" id="wsrcToggle" aria-label="범위 펼치기">▾</button>
+        </div>
+        <div id="wsrcList" hidden></div>
+      </div>
       <div class="search-box"><input id="wsearch" placeholder="단어 · 읽기 · 뜻 검색"><button type="button" class="search-x" id="wsearchX" hidden aria-label="검색어 지우기">×</button></div>
       <div class="chk-row filter-row">
         <label class="chk"><input type="checkbox" id="wlistWrong"><span>오답</span></label>
@@ -311,7 +327,7 @@
   <!-- 결과 -->
   <section id="result" class="screen" hidden>
     <p class="score" id="score"></p>
-    <h2>오답</h2>
+    <div class="res-head"><h2>오답</h2><button type="button" class="ghost-btn" id="resLock"></button></div>
     <div id="wrongList"></div>
     <details class="right-box">
       <summary>정답 목록</summary>
@@ -395,9 +411,9 @@
 
 </main>
 
-<script src="db.js?v=73"></script>
-<script src="study.js?v=73"></script>
-<script src="words.js?v=73"></script>
-<script src="app.js?v=73"></script>
+<script src="db.js?v=77"></script>
+<script src="study.js?v=77"></script>
+<script src="words.js?v=77"></script>
+<script src="app.js?v=77"></script>
 </body>
 </html>

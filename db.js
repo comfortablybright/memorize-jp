@@ -563,13 +563,21 @@ function clearAlias(k) {
 }
 
 // 같은 단어 후보: 독음이 같고, 뜻 토막(쉼표·슬래시로 나눈 것) 중 하나라도 같음
+// 같은 단어 판정용 정규화: 유니코드 조합 통일, 공백·물결·괄호·구두점 무시
+function aliasNorm(s) {
+  return String(s).normalize('NFC').replace(/[\s~～.。·・‧()（）\[\]]/g, '');
+}
+// 독음은 가타카나를 히라가나로 맞춰서 비교 (すぎる = スギル 같은 표기 차이 흡수)
+function aliasReading(s) {
+  return aliasNorm(s).replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
 function meaningTokens(w) {
   const out = new Set();
-  for (const m of w.meanings) for (const t of String(m.text).split(/[,\/;]/)) { const n = normWord(t); if (n) out.add(n); }
+  for (const m of w.meanings) for (const t of String(m.text).split(/[,\/;]/)) { const n = aliasNorm(t); if (n) out.add(n); }
   return out;
 }
 function isSameWordCandidate(a, b) {
-  if (!a.reading || !b.reading || normWord(a.reading) !== normWord(b.reading)) return false;
+  if (!a.reading || !b.reading || aliasReading(a.reading) !== aliasReading(b.reading)) return false;
   const ta = meaningTokens(a);
   for (const t of meaningTokens(b)) if (ta.has(t)) return true;
   return false;
@@ -630,6 +638,7 @@ function addWordRows(rows, srcId) {
   for (const r of rows) {
     const k = wordKey(r);
     let w = DB.words[k];
+    const existed = !!w;
     if (!w) {
       w = {
         key: k, base: r.base, reading: r.reading, meanings: [], pos: r.pos,
@@ -643,7 +652,8 @@ function addWordRows(rows, srcId) {
     if (!w.reading) w.reading = r.reading;
     // 뜻은 쉼표로 나눠 하나씩 넣음 (같은 뜻은 합치지 않음)
     for (const piece of String(r.meaning).split(',')) addMeaning(w, piece, srcId);
-    applyDone(w, r.done);
+    // 이미 있던 단어: 완료 열이 체크된 경우에만 제외 처리 (완료 상태를 되돌리지 않음)
+    if (existed) { if (r.done) applyDone(w, true); } else applyDone(w, r.done);
   }
 }
 

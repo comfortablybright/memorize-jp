@@ -207,7 +207,7 @@ function renderEpBox() {
   sel.textContent = names.length ? names.join('\n') : '선택된 목록이 없습니다';
   sel.classList.toggle('empty', !names.length);
   $('epList').hidden = !EP_OPEN;
-  $('epToggle').textContent = EP_OPEN ? '접기 ▴' : '펼치기 ▾';
+  $('epToggle').textContent = EP_OPEN ? '▴' : '▾';
 }
 $('epToggle').onclick = () => { EP_OPEN = !EP_OPEN; renderEpBox(); };
 
@@ -332,6 +332,21 @@ function aliasEditor(k, it) {
 
 // 표제어·독음·뜻 (단어) / 한국식·일본식·훈음 (한자) 직접 수정
 // 버튼 없이, 다른 곳을 누르면 자동 저장하고 닫힘. 필수 칸이 비어 있으면 저장하지 않고 닫힘
+// 오답 해제: 두 모드(한자 A·B / 단어 WA·WB)의 오답 기록을 모두 지움. 오답이 아니면 비활성화
+function wrongReleaseBtn(kind, k) {
+  const modes = kind === 'w' ? ['WA', 'WB'] : ['A', 'B'];
+  const btn = h('button', { type: 'button', className: 'ghost-btn wrong-rel', textContent: '오답 해제' });
+  const sync = () => { btn.disabled = !isWrongFor(kind, k, 'all'); };
+  btn.onclick = () => {
+    if (!confirm('오답에서 해제하시겠습니까?')) return;
+    for (const m of modes) if (DB.results[m][k] === false) delete DB.results[m][k];
+    saveDB();
+    sync();
+  };
+  sync();
+  return btn;
+}
+
 function editForm(kind, k, it, rerender) {
   const word = kind === 'w';
   const fields = [];
@@ -399,6 +414,7 @@ function editForm(kind, k, it, rerender) {
     ...fields.map(([label, input]) => h('label', { className: 'fld' }, h('span', { textContent: label }), input)),
     ...extra,
     h('div', { className: 'edit-chks' },
+      wrongReleaseBtn(kind, k),
       h('label', { className: 'excl' }, impIn, ' 중요'),
       h('label', { className: 'excl' }, exIn, ' 제외')),
     h('div', { className: 'actions' },
@@ -446,6 +462,7 @@ function listKeys(word) {
   const kind = word ? 'w' : 'k';
   const keys0 = Object.keys(src).filter(k => {
     const it = src[k];
+    if (!it.seen.some(id => !LIST_OFF[kind].has(id))) return false; // 범위에서 해제한 목록만 있는 항목은 숨김
     // 체크한 조건끼리는 or (하나라도 맞으면 표시). 아무것도 안 체크하면 전체
     const checks = [];
     if (wrongOnly) checks.push(isWrongFor(kind, k, wrongSel));
@@ -558,7 +575,7 @@ function aliasTag(k, it) {
 }
 
 // 목록 항목: 훈음/뜻·표제어를 누르면 노트, ⋯ 메뉴에서 노트·힌트·정보·수정·삭제
-function listItem(kind, k, it, again, free = false) {
+function listItem(kind, k, it, again, locked = LOCKED) {
   const word = kind === 'w';
   const id = kind + ':' + k;
   const field = word ? 'hint' : 'radical';
@@ -580,12 +597,17 @@ function listItem(kind, k, it, again, free = false) {
       word ? wordHead(it) : kanjiLine(it)),
     h('div', { style: 'display:flex;gap:10px;align-items:center' },
       ...flags,
-      h('label', { className: 'excl' },
-        h('input', { type: 'checkbox', checked: !!it.important, disabled: LOCKED && !free, onchange: e => { if (word) setWordFlags(k, { important: e.target.checked }); else it.important = e.target.checked; saveDB(); } }),
-        ' 중요'),
-      h('label', { className: 'excl' },
-        h('input', { type: 'checkbox', checked: !!it.excluded, disabled: LOCKED && !free, onchange: e => { if (word) setWordFlags(k, { excluded: e.target.checked }); else it.excluded = e.target.checked; saveDB(); } }),
-        ' 제외'),
+      // 편집 잠금 중: 체크박스 대신 켜진 상태를 pill로만 표시
+      ...(locked
+        ? [it.important && h('span', { className: 'badge pill-imp', textContent: '중요' }), it.excluded && h('span', { className: 'badge pill-ex', textContent: '제외' })].filter(Boolean)
+        : [
+          h('label', { className: 'excl' },
+            h('input', { type: 'checkbox', checked: !!it.important, onchange: e => { if (word) setWordFlags(k, { important: e.target.checked }); else it.important = e.target.checked; saveDB(); } }),
+            ' 중요'),
+          h('label', { className: 'excl' },
+            h('input', { type: 'checkbox', checked: !!it.excluded, onchange: e => { if (word) setWordFlags(k, { excluded: e.target.checked }); else it.excluded = e.target.checked; saveDB(); } }),
+            ' 제외'),
+        ]),
       menuBtn([
         { label: '노트 입력', run: () => { OPEN_LIST = id; } },
         { label: '힌트 입력', run: () => { HINT_EDIT = id; } },
@@ -647,8 +669,70 @@ function renderListFor(word) {
   for (const k of pageSlice(keys, page)) body.append(listItem(word ? 'w' : 'k', k, src[k]));
   body.append(pagerBar(keys.length, page, goPage));
 }
-function renderList() { renderListFor(false); }
-function renderWordList() { renderListFor(true); }
+// 목록 범위 선택 (외우기 범위 상자와 같은 모양). 중복 포함은 항상 켜짐, 선택 목록 박스는 없음
+// 처음엔 모든 목록 선택. 선택 해제한 목록의 id만 LIST_OFF에 담음 (그 목록의 한자·단어는 목록에서 빠짐)
+const LIST_OFF = { k: new Set(), w: new Set() };
+const SRC_VIEW = { k: { open: false }, w: { open: false } };
+const SRC_FOLD = {};
+function setSrcOn(kind, ids, on) {
+  for (const id of ids) { if (on) LIST_OFF[kind].delete(id); else LIST_OFF[kind].add(id); }
+}
+function renderSrcView(word) {
+  const kind = word ? 'w' : 'k';
+  const pre = word ? 'w' : '';
+  const st = SRC_VIEW[kind];
+  const box = $(pre + 'srcList');
+  $(pre + 'srcBox').querySelector('.ep-tag').textContent = LIST_OFF[kind].size ? '범위 (일부 제외)' : '범위';
+  $(pre + 'srcToggle').textContent = st.open ? '▴' : '▾';
+  box.hidden = !st.open;
+  box.innerHTML = '';
+  if (!st.open) return;
+  const dataOf = word ? DB.words : DB.items;
+  const groups = DB.sources.slice().sort(cmpSource)
+    .filter(s => kindOf(s) === (word ? 'word' : 'kanji'))
+    .map(s => ({ s, count: Object.values(dataOf).filter(it => it.seen.includes(s.id)).length }))
+    .filter(g => g.count);
+  const blocks = [...DB.folders.map(f => ({ id: f.id, name: f.name })), { id: '', name: '폴더 미지정' }];
+  const rerender = () => (word ? renderWordList : renderList)();
+  for (const fo of blocks) {
+    const kids = groups.filter(g => (g.s.folder || '') === fo.id);
+    if (!kids.length) continue;
+    const fkey = kind + (fo.id || 'none');
+    const open = SRC_FOLD[fkey] !== false;
+    const boxes = kids.map(g => h('input', {
+      type: 'checkbox', checked: !LIST_OFF[kind].has(g.s.id),
+      onchange: e => { setSrcOn(kind, [g.s.id], e.target.checked); rerender(); },
+    }));
+    const fbox = h('input', {
+      type: 'checkbox', checked: boxes.every(c => c.checked),
+      onchange: e => { setSrcOn(kind, kids.map(g => g.s.id), e.target.checked); rerender(); },
+    });
+    const sum = kids.reduce((a, g) => a + g.count, 0);
+    const list2 = h('div', { className: 'fold-list' }, ...kids.map((g, i) => h('label', { className: 'ep-row' },
+      boxes[i],
+      h('span', { className: 'ep-name', textContent: `${g.s.date} · ${g.s.episode || '(제목 없음)'}` }),
+      h('span', { className: 'badge', textContent: `${g.count}개` }))));
+    list2.hidden = !open;
+    box.append(h('div', { className: 'fold-block' },
+      h('div', { className: 'fold-head' },
+        fbox,
+        foldName(open, fo.name, () => { SRC_FOLD[fkey] = !open; renderSrcView(word); }),
+        h('span', { className: 'muted', textContent: `${sum}개` })),
+      list2));
+  }
+}
+// 범위 상자: 펼치기 화살표, 전체선택·전체해제 (외우기 범위 상자와 같은 동작)
+for (const word of [false, true]) {
+  const pre = word ? 'w' : '', kind = word ? 'w' : 'k';
+  const rerender = () => (word ? renderWordList : renderList)();
+  const allIds = () => DB.sources.filter(s => kindOf(s) === (word ? 'word' : 'kanji')).map(s => s.id);
+  $(pre + 'srcToggle').onclick = () => { SRC_VIEW[kind].open = !SRC_VIEW[kind].open; renderSrcView(word); };
+  $(pre + 'srcAll').onclick = () => { setSrcOn(kind, allIds(), true); rerender(); };
+  $(pre + 'srcNone').onclick = () => { setSrcOn(kind, allIds(), false); rerender(); };
+}
+
+function renderList() { renderListFor(false); renderSrcView(false); }
+function renderWordList() { renderListFor(true); renderSrcView(true); }
 
 // ===== 목록 페이지 나누기 (페이지당 개수 선택) =====
 let PAGE_SIZE = 100; // 페이지당 개수 (10·30·50·100)

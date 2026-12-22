@@ -1,5 +1,6 @@
 // ===== 외우기 엔진 (모드 A: 한자→훈음, 모드 B: 훈음→한자) =====
 let STUDY = null;
+let RESULT_LOCKED = true; // 최종 정오 화면 중요·제외 편집 잠금 (기본 잠금)
 
 // 오답만·중요만: 둘 중 체크된 조건 가운데 하나라도 맞으면 포함 (OR). 둘 다 꺼져 있으면 제한 없음
 function passCond(k, rec, mode, { onlyWrong, onlyImp }) {
@@ -291,11 +292,15 @@ function renderResult() {
     const recs = STUDY.records.filter(r => r.ok === ok);
     if (!recs.length) box.append(h('p', { className: 'muted', textContent: ok ? '정답 없음' : '오답 없음' }));
     for (const r of recs) {
-      const item = listItem(kind, r.kanji, src[r.kanji], renderResult, true);
+      const item = listItem(kind, r.kanji, src[r.kanji], renderResult, RESULT_LOCKED);
       if (!ok && r.input && EDIT_ITEM !== kind + ':' + r.kanji) item.append(h('div', { className: 'muted', textContent: `내 답: ${r.input}` }));
       box.append(item);
     }
   };
   build(false, 'wrongList');
   build(true, 'rightList');
+  // 편집 잠금 토글 (오답 목록 오른쪽, 접힌 정답 목록도 같이 바뀜)
+  const lockBtn = $('resLock');
+  lockBtn.textContent = RESULT_LOCKED ? '중요·제외 편집' : '편집 잠금';
+  lockBtn.onclick = () => { RESULT_LOCKED = !RESULT_LOCKED; renderResult(); };
 }

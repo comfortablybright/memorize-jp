@@ -255,6 +255,18 @@ input.sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflo
 
 .score { font-size: 1.6rem; font-weight: 700; }
 .right-box { margin: 12px 0; }
+.arrow-btn { font-size: 1.1rem !important; line-height: 1; }
+.src-box { padding: 4px 12px; margin: 6px 0; }
+.src-box .fold-block { margin: 6px 0; }
+.src-box .ep-row { cursor: pointer; }
+.ep-tag { font-weight: 600; font-size: .9rem; }
+.res-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.res-head h2 { margin: 0; }
+.wrong-rel { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; height: auto; color: var(--fg); }
+.wrong-rel:disabled { opacity: .4; cursor: default; }
+.badge.pill-imp { background: #f0b429; color: #3a2a00; }
+.badge.pill-ex { background: #868e96; color: #fff; }
+.ep-tools > .sel-btns + .arrow-btn { margin-left: -6px; }
 .right-box summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .edit-chks { display: flex; gap: 14px; }
 
@@ -431,7 +443,7 @@ input.sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflo
 .ep-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; min-height: 34px; font-size: .9rem; }
 .ep-tools .chk { display: inline-flex; align-items: center; min-height: 34px; padding: 0; margin: 0; font-size: .9rem; }
 .ep-tools .ghost-btn, .sel-btns button { height: 34px; padding: 0 10px; margin: 0; font-size: .9rem; display: inline-flex; align-items: center; justify-content: center; }
-.sel-btns { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.sel-btns { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
 .sort-tools { margin-left: auto; display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
 .sort-tools select { margin-left: 0; height: 34px; width: auto; padding: 0 20px 0 6px; font-size: .9rem; border: none; border-radius: 0; background: transparent; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0.5 0.5 4 4 7.5 0.5' fill='none' stroke='%23888' stroke-width='1.2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
 .sort-tools button { height: 34px; padding: 0 10px; font-size: .9rem; border: none; border-left: 1px solid var(--line); border-radius: 0; background: transparent; }
